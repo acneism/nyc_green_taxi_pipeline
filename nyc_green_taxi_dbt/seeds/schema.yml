@@ -1,0 +1,30 @@
+version: 2
+
+seeds:
+  - name: 'trip_types'
+    columns:
+      - name: 'trip_type'
+        data_type: integer
+      - name: 'trip_type_name'
+        data_type: string
+
+  - name: 'ratecodes'
+    columns:
+      - name: 'ratecode_id'
+        data_type: integer
+      - name: 'ratecode_name'
+        data_type: string
+
+  - name: 'payment_types'
+    columns:
+      - name: 'payment_type'
+        data_type: integer
+      - name: 'payment_type_name'
+        data_type: string
+
+  - name: 'vendors'
+    columns:
+      - name: 'vendor_id'
+        data_type: integer
+      - name: 'vendor_name'
+        data_type: 'string'

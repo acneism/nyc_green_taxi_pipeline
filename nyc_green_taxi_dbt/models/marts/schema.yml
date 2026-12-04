@@ -1,0 +1,285 @@
+version: 2
+
+models:
+
+  - name: mart_trips_by_time
+    columns:
+      - name: pickup_hour_ts
+        data_tests: [unique, not_null]
+      - name: pickup_date
+        data_tests: [not_null]
+      - name: pickup_year
+        data_tests:
+          - value_between: {arguments: {min_value: 2023, max_value: 2024}}
+      - name: pickup_month
+        data_tests:
+          - value_between: {arguments: {min_value: 1, max_value: 12}}
+      - name: pickup_week
+        data_tests:
+          - value_between: {arguments: {min_value: 1, max_value: 53}}
+      - name: pickup_hour
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 23}}
+      - name: pickup_day_of_week
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1, max_value: 7}}
+      - name: is_weekend
+        data_tests: [not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: valid_trips_count
+        data_tests: [not_negative]
+      - name: total_revenue
+        data_tests: [not_null]
+      - name: avg_duration_min
+        data_tests: [not_negative]
+      - name: avg_speed_mph
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 80}}
+
+  - name: mart_trips_daily
+    columns:
+      - name: pickup_date
+        data_tests: [unique, not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: total_revenue
+        data_tests: [not_null]
+      - name: trips_ma7
+        data_tests: [not_negative]
+
+  - name: mart_trips_monthly
+    columns:
+      - name: pickup_month
+        data_tests: [unique, not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: total_revenue
+        data_tests: [not_null]
+
+  - name: mart_zone_stats
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [borough, zone]
+    columns:
+      - name: borough
+        data_tests: [not_null]
+      - name: zone
+        data_tests: [not_null]
+      - name: pickups
+        data_tests: [not_null, not_negative]
+      - name: dropoffs
+        data_tests: [not_null, not_negative]
+      - name: net_flow_ratio
+        data_tests:
+          - value_between: {arguments: {min_value: -1, max_value: 1}}
+      - name: zone_role
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['receiver', 'donor', 'balanced']
+      - name: pickup_rank
+        data_tests: [not_null]
+      - name: dropoff_rank
+        data_tests: [not_null]
+
+  - name: mart_od_matrix
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [pu_borough, pu_zone, do_borough, do_zone]
+    columns:
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: is_intra_borough
+        data_tests: [not_null]
+      - name: is_same_zone
+        data_tests: [not_null]
+      - name: share_of_total
+        data_tests: [is_share]
+      - name: route_rank
+        data_tests: [not_null]
+
+  - name: mart_borough_od
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [pu_borough, do_borough]
+    columns:
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: is_intra_borough
+        data_tests: [not_null]
+      - name: share_of_total
+        data_tests: [is_share]
+      - name: share_of_pu_borough
+        data_tests: [is_share]
+
+  - name: mart_revenue
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [pickup_date, payment_type_name, ratecode_name, vendor_name]
+    columns:
+      - name: pickup_date
+        data_tests: [not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: total_revenue
+        data_tests: [not_null]
+      - name: tip_rate_card
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+              config: {severity: warn}
+
+  - name: mart_revenue_by_dimension
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [dimension_type, dimension_value]
+    columns:
+      - name: dimension_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['zone', 'hour', 'distance_bucket']
+      - name: dimension_value
+        data_tests: [not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: tip_rate_card
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+              config: {severity: warn}
+
+  - name: mart_segments
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [pickup_month, dimension_type, dimension_value]
+    columns:
+      - name: pickup_month
+        data_tests: [not_null]
+      - name: dimension_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['trip_type', 'payment_type', 'ratecode', 'vendor',
+                         'passengers', 'distance_bucket', 'duration_bucket']
+      - name: dimension_value
+        data_tests: [not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: anomaly_trips_count
+        data_tests: [not_negative]
+      - name: anomaly_share
+        data_tests: [is_share]
+      - name: share_of_month
+        data_tests: [is_share]
+      - name: avg_speed_mph
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 80}}
+
+  - name: mart_data_quality
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [pickup_date, vendor_name]
+    columns:
+      - name: pickup_date
+        data_tests: [not_null]
+      - name: vendor_name
+        data_tests: [not_null]
+      - name: trips_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: zero_distance_count
+        data_tests: [not_negative]
+      - name: bad_duration_count
+        data_tests: [not_negative]
+      - name: bad_fare_count
+        data_tests: [not_negative]
+      - name: speeding_count
+        data_tests: [not_negative]
+      - name: amount_mismatch_count
+        data_tests: [not_negative]
+      - name: anomaly_count
+        data_tests: [not_negative]
+      - name: zero_distance_share
+        data_tests: [is_share]
+      - name: bad_duration_share
+        data_tests: [is_share]
+      - name: bad_fare_share
+        data_tests: [is_share]
+      - name: speeding_share
+        data_tests: [is_share]
+      - name: amount_mismatch_share
+        data_tests: [is_share]
+      - name: zero_passengers_share
+        data_tests: [is_share]
+      - name: anomaly_share
+        data_tests: [is_share]
+
+  - name: mart_data_quality_period
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [pickup_month, is_in_period]
+    columns:
+      - name: rows_count
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+
+  - name: mart_kpi_daily
+    columns:
+      - name: pickup_date
+        data_tests: [unique, not_null]
+      - name: trips
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1}}
+      - name: revenue
+        data_tests: [not_null]
+      - name: avg_tip_rate
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+              config: {severity: warn}
+      - name: avg_speed_mph
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 80}}
+      - name: card_share
+        data_tests: [is_share]
+      - name: cash_share
+        data_tests: [is_share]
+      - name: top_pu_zone
+        data_tests: [not_null]
+      - name: top_pu_zone_trips
+        data_tests:
+          - value_between: {arguments: {min_value: 1}}

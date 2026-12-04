@@ -1,0 +1,19 @@
+# Data: raw parquet, cleaned silver, DuckDB database.
+# Keep the folder itself, ignore everything inside except .gitkeep.
+data/*
+!data/.gitkeep
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# IDE / OS
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local env
+.env

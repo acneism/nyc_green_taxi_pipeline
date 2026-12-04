@@ -1,0 +1,21 @@
+[project]
+name = "nyc-green-taxi-pipeline"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "dbt>=2.0.14",
+    "dbt-core>=1.12.8",
+    "dbt-duckdb>=1.11.1",
+    "duckdb>=2.0.1",
+    "pyspark>=4.0,<5",
+    "pytest>=9.2.0",
+]
+
+[project.scripts]
+nyc-green-taxi-pipeline = "nyc_green_taxi_pipeline.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
