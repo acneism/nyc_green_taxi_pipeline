@@ -3,6 +3,7 @@
 with base as (
 
     select
+        pu_location_id,
         coalesce(pu_borough, 'Unknown')            as pu_borough,
         coalesce(pu_zone, 'Unknown')               as pu_zone,
         hour(pickup_datetime)                      as pickup_hour,
@@ -31,7 +32,7 @@ with base as (
 keyed as (
 
     select 'zone' as dimension_type,
-           pu_borough || ' / ' || pu_zone          as dimension_value,
+           pu_borough || ' / ' || pu_zone || ' [' || pu_location_id || ']' as dimension_value,
            *
     from base
 

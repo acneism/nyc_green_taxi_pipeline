@@ -1,11 +1,17 @@
+import os
+import sys
+
 from pyspark.sql import SparkSession
 
 
-def get_spark(app_name: str = "nyc_green_taxi") -> SparkSession:
+def get_spark(
+    app_name: str = "nyc_green_taxi", *, master: str = "local[*]"
+) -> SparkSession:
+    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
+    os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
     return (
-        SparkSession.builder
-        .appName(app_name)
-        .master("local[*]")
+        SparkSession.builder.appName(app_name)
+        .master(master)
         .config("spark.sql.shuffle.partitions", "8")
         .config("spark.ui.enabled", "false")
         .config("spark.driver.memory", "4g")

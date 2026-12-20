@@ -1,16 +1,20 @@
 [project]
 name = "nyc-green-taxi-pipeline"
 version = "0.1.0"
-description = "Add your description here"
+description = "NYC TLC Green Taxi: PySpark, dbt-duckdb and Superset analytics"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "dbt>=2.0.14",
-    "dbt-core>=1.12.8",
+    "dbt-core>=1.12.8,<2",
     "dbt-duckdb>=1.11.1",
     "duckdb>=2.0.1",
     "pyspark>=4.0,<5",
+]
+
+[dependency-groups]
+dev = [
     "pytest>=9.2.0",
+    "ruff>=0.14",
 ]
 
 [project.scripts]

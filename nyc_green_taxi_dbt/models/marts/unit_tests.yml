@@ -1,0 +1,33 @@
+version: 2
+
+unit_tests:
+  - name: hourly_validity_keeps_exact_speed_limit_and_all_revenue
+    model: mart_trips_by_time
+    given:
+      - input: ref('int_green_taxi_trips_enriched')
+        rows:
+          - {pickup_datetime: '2024-01-01 10:00:00', trip_distance: 9.4, trip_duration_seconds: 423, total_amount: 20}
+          - {pickup_datetime: '2024-01-01 10:01:00', trip_distance: 9.41, trip_duration_seconds: 423, total_amount: 30}
+          - {pickup_datetime: '2024-01-01 10:02:00', trip_distance: 1, trip_duration_seconds: 86401, total_amount: 40}
+          - {pickup_datetime: '2024-01-01 11:00:00', trip_distance: 1, trip_duration_seconds: null, total_amount: 10}
+    expect:
+      rows:
+        - {pickup_hour: 10, trips_count: 3, total_revenue: 90, valid_trips_count: 1, valid_revenue: 20, avg_speed_mph: 80}
+        - {pickup_hour: 11, trips_count: 1, total_revenue: 10, valid_trips_count: 0, valid_revenue: null, avg_speed_mph: null}
+
+  - name: quality_counts_each_anomalous_trip_once
+    model: mart_data_quality
+    given:
+      - input: ref('int_green_taxi_trips_enriched')
+        rows:
+          - {pickup_datetime: '2024-01-01 10:00:00', trip_distance: 1, trip_duration_seconds: 86400, passenger_count: 1}
+          - {pickup_datetime: '2024-01-01 10:01:00', trip_distance: 1, trip_duration_seconds: 86401, passenger_count: 1}
+          - {pickup_datetime: '2024-01-01 10:02:00', trip_distance: 1, trip_duration_seconds: null, passenger_count: 1}
+          - {pickup_datetime: '2024-01-01 10:03:00', trip_distance: 1, trip_duration_seconds: 0, passenger_count: 0}
+          - {pickup_datetime: '2024-01-01 10:04:00', trip_distance: 1, trip_duration_seconds: 300, passenger_count: 0}
+          - {pickup_datetime: '2024-01-01 10:05:00', trip_distance: 9.4, trip_duration_seconds: 423, passenger_count: 1}
+          - {pickup_datetime: '2024-01-01 10:06:00', trip_distance: 9.41, trip_duration_seconds: 423, passenger_count: 1}
+          - {pickup_datetime: '2024-01-01 10:07:00', trip_distance: 1, trip_duration_seconds: -1, passenger_count: 1}
+    expect:
+      rows:
+        - {trips_count: 8, bad_duration_count: 4, speeding_count: 1, zero_passengers_count: 2, anomaly_count: 6, anomaly_share: 0.75}

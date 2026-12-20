@@ -24,8 +24,10 @@ from {{ ref('mart_data_quality') }}
 where anomaly_count > trips_count
    or anomaly_count < greatest(
         zero_distance_count, bad_duration_count, bad_fare_count,
-        speeding_count, amount_mismatch_count
+        speeding_count, amount_mismatch_count, zero_passengers_count
    )
+   or anomaly_count > zero_distance_count + bad_duration_count + bad_fare_count
+                      + speeding_count + amount_mismatch_count + zero_passengers_count
 
 union all
 

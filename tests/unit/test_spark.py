@@ -5,7 +5,7 @@ from nyc_green_taxi_pipeline.session.spark import get_spark
 
 def test_get_spark_returns_configured_session(spark):
     assert isinstance(spark, SparkSession)
-    assert spark.sparkContext.master == "local[*]"
+    assert spark.sparkContext.master == "local[1]"
     assert spark.conf.get("spark.sql.shuffle.partitions") == "8"
     assert spark.conf.get("spark.ui.enabled") == "false"
     assert spark.conf.get("spark.driver.memory") == "4g"

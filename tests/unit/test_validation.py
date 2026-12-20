@@ -11,8 +11,8 @@ from nyc_green_taxi_pipeline.quality.validation import (
 
 TRIP_SCHEMA = """
     vendor_id long,
-    lpep_pickup_datetime timestamp,
-    lpep_dropoff_datetime timestamp,
+    lpep_pickup_datetime timestamp_ntz,
+    lpep_dropoff_datetime timestamp_ntz,
     store_and_fwd_flag string,
     ratecode_id long,
     pu_location_id long,
@@ -84,8 +84,12 @@ def test_clean_green_trips_casts_money_columns_to_decimal(spark):
 def test_clean_green_trips_casts_timestamps(spark):
     result = clean_green_trips(make_trips(spark, {}))
 
-    assert isinstance(result.schema["lpep_pickup_datetime"].dataType, T.TimestampType)
-    assert isinstance(result.schema["lpep_dropoff_datetime"].dataType, T.TimestampType)
+    assert isinstance(
+        result.schema["lpep_pickup_datetime"].dataType, T.TimestampNTZType
+    )
+    assert isinstance(
+        result.schema["lpep_dropoff_datetime"].dataType, T.TimestampNTZType
+    )
 
 
 def test_clean_green_trips_drops_ehail_fee_when_all_values_are_null(spark):
@@ -115,6 +119,8 @@ def test_clean_green_trips_filters_out_non_positive_trip_distance(spark):
             {"trip_distance": 1.0},
             {"vendor_id": 2, "trip_distance": 0.0},
             {"vendor_id": 3, "trip_distance": -1.0},
+            {"vendor_id": 4, "trip_distance": float("nan")},
+            {"vendor_id": 5, "trip_distance": float("inf")},
         )
     )
 

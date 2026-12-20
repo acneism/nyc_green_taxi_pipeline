@@ -1,9 +1,8 @@
-{{ config(severity='warn') }}
+with calendar as (
+    select day::date as pickup_date
+    from generate_series(date '2023-01-01', date '2024-12-31', interval 1 day) as d(day)
+)
 
-select
-    min(pickup_date)                                          as first_day,
-    max(pickup_date)                                          as last_day,
-    count(*)                                                  as days_present,
-    datediff('day', min(pickup_date), max(pickup_date)) + 1   as days_expected
-from {{ ref('mart_trips_daily') }}
-having count(*) <> datediff('day', min(pickup_date), max(pickup_date)) + 1
+select pickup_date
+from calendar
+anti join {{ ref('mart_trips_daily') }} using (pickup_date)

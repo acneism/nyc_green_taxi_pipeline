@@ -32,6 +32,7 @@ models:
           - not_null
           - value_between: {arguments: {min_value: 1}}
       - name: valid_trips_count
+        description: "Поездки с положительной дистанцией, длительностью (0, 86400] секунд и скоростью не выше 80 миль/ч."
         data_tests: [not_negative]
       - name: total_revenue
         data_tests: [not_null]
@@ -66,11 +67,9 @@ models:
         data_tests: [not_null]
 
   - name: mart_zone_stats
-    data_tests:
-      - unique_combination:
-          arguments:
-            combination_of_columns: [borough, zone]
     columns:
+      - name: location_id
+        data_tests: [unique, not_null]
       - name: borough
         data_tests: [not_null]
       - name: zone
@@ -97,8 +96,12 @@ models:
     data_tests:
       - unique_combination:
           arguments:
-            combination_of_columns: [pu_borough, pu_zone, do_borough, do_zone]
+            combination_of_columns: [pu_location_id, do_location_id]
     columns:
+      - name: pu_location_id
+        data_tests: [not_null]
+      - name: do_location_id
+        data_tests: [not_null]
       - name: trips_count
         data_tests:
           - not_null
@@ -106,6 +109,7 @@ models:
       - name: is_intra_borough
         data_tests: [not_null]
       - name: is_same_zone
+        description: "Совпали известные LocationID посадки и высадки."
         data_tests: [not_null]
       - name: share_of_total
         data_tests: [is_share]
@@ -195,6 +199,7 @@ models:
           - not_null
           - value_between: {arguments: {min_value: 1}}
       - name: anomaly_trips_count
+        description: "Поездки, исключённые из расчёта скорости по дистанции, длительности или скорости."
         data_tests: [not_negative]
       - name: anomaly_share
         data_tests: [is_share]
@@ -229,6 +234,7 @@ models:
       - name: amount_mismatch_count
         data_tests: [not_negative]
       - name: anomaly_count
+        description: "Поездки хотя бы с одной из шести аномалий, без повторного счёта при пересечении признаков."
         data_tests: [not_negative]
       - name: zero_distance_share
         data_tests: [is_share]

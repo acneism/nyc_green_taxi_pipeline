@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
+import duckdb
 import pytest
 from pyspark.sql import SparkSession
 
@@ -54,12 +55,22 @@ def test_main_writes_cleaned_enriched_partitioned_output(spark, tmp_path, monkey
         encoding="utf-8",
     )
     stopped = []
+    monkeypatch.setattr(
+        pipeline_main, "MONTHLY_FILES", ("green_tripdata_2023-06.parquet",)
+    )
     monkeypatch.setattr(pipeline_main, "RAW_DIR", raw_dir)
     monkeypatch.setattr(pipeline_main, "SILVER_DIR", silver_dir)
     monkeypatch.setattr(pipeline_main, "get_spark", lambda: spark)
     monkeypatch.setattr(SparkSession, "stop", lambda self: stopped.append(self))
 
     pipeline_main.main()
+
+    parquet = (silver_dir / "**/*.parquet").as_posix()
+    with duckdb.connect() as db:
+        assert db.execute(
+            "select lpep_pickup_datetime, lpep_dropoff_datetime from read_parquet(?)",
+            [parquet],
+        ).fetchall() == [(datetime(2023, 6, 15, 9), datetime(2023, 6, 15, 9, 30))]
 
     result = spark.read.parquet(str(silver_dir))
     assert result.count() == 1

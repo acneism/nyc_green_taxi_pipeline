@@ -1,29 +1,27 @@
 from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
 
 
-def join_dataframes(df1: DataFrame, df2: DataFrame) -> DataFrame:
-    df1.createOrReplaceTempView("green_trips")
-    df2.createOrReplaceTempView("zone_lookup")
+def enrich_trip_zones(trips: DataFrame, zones: DataFrame) -> DataFrame:
+    # A duplicate dimension key would multiply both trips and revenue.
+    stats = zones.agg(
+        F.count("*").alias("rows"), F.countDistinct("location_id").alias("ids")
+    ).first()
+    if not stats.rows or stats.rows != stats.ids:
+        raise ValueError(
+            "Zone lookup must have unique, non-null LocationID values and at least one row"
+        )
 
-    spark = df1.sparkSession
-
-    result = spark.sql(
-        """
-        SELECT /*+ BROADCAST(pu, do) */
-            t.*,
-            pu.borough      AS pu_borough,
-            pu.zone         AS pu_zone,
-            pu.service_zone AS pu_service_zone,
-            do.borough      AS do_borough,
-            do.zone         AS do_zone,
-            do.service_zone AS do_service_zone
-        FROM green_trips AS t
-        LEFT JOIN zone_lookup AS pu 
-        ON t.pu_location_id = pu.location_id
-        LEFT JOIN zone_lookup AS do 
-        ON t.do_location_id = do.location_id;
-        """
-    )
-
-    return result
-
+    for prefix in ("pu", "do"):
+        key = f"{prefix}_location_id"
+        lookup = zones.select(
+            F.col("location_id").alias(key),
+            *(
+                F.col(field).alias(f"{prefix}_{field}")
+                for field in ("borough", "zone", "service_zone")
+            ),
+        )
+        trips = trips.join(F.broadcast(lookup), trips[key] == lookup[key], "left").drop(
+            lookup[key]
+        )
+    return trips

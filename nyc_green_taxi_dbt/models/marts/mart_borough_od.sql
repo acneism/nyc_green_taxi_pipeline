@@ -3,8 +3,7 @@
 select
     coalesce(pu_borough, 'Unknown')                      as pu_borough,
     coalesce(do_borough, 'Unknown')                      as do_borough,
-    coalesce(pu_borough, 'Unknown') = coalesce(do_borough, 'Unknown')
-                                                         as is_intra_borough,
+    {{ is_intra_borough() }}                             as is_intra_borough,
 
     count(*)                                             as trips_count,
     sum(total_amount)                                    as total_revenue,

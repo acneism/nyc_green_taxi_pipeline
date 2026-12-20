@@ -1,8 +1,5 @@
-import os
-import shutil
-import sys
-import tempfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -11,16 +8,17 @@ from nyc_green_taxi_pipeline.session.spark import get_spark
 
 @pytest.fixture
 def tmp_path():
-    path = Path(tempfile.mkdtemp(prefix="nyc_green_taxi_"))
-    yield path
-    shutil.rmtree(path, ignore_errors=True)
+    # Avoid shared pytest-of-USER directories with restricted Windows ACLs.
+    with TemporaryDirectory(
+        prefix="nyc_green_taxi_", ignore_cleanup_errors=True
+    ) as tmp:
+        yield Path(tmp)
 
 
 @pytest.fixture(scope="session")
 def spark():
-    os.environ["PYSPARK_PYTHON"] = sys.executable
-    os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
-    session = get_spark("pytest")
+    # On Windows each local partition starts a Python worker for tiny fixtures.
+    session = get_spark("pytest", master="local[1]")
     session.sparkContext.setLogLevel("ERROR")
     yield session
     session.stop()

@@ -11,11 +11,7 @@ with trips as (
         trip_distance,
         trip_duration_seconds / 60.0 as duration_min,
 
-        (
-            trip_duration_seconds > 0
-            and trip_distance > 0
-            and trip_distance / (trip_duration_seconds / 3600.0) <= 80
-        ) as is_valid_trip
+        {{ is_valid_trip() }} as is_valid_trip
 
     from {{ ref('int_green_taxi_trips_enriched') }}
 
@@ -69,7 +65,7 @@ select
     total_distance / nullif(trips_count, 0)               as avg_trip_distance,
     total_duration_min / nullif(valid_trips_count, 0)     as avg_duration_min,
 
-    valid_distance / nullif(total_duration_min / 60.0, 0) as avg_speed_mph,
+    round(valid_distance / nullif(total_duration_min / 60.0, 0), 10) as avg_speed_mph,
 
     valid_revenue / nullif(total_duration_min, 0)         as revenue_per_minute,
     valid_revenue / nullif(valid_distance, 0)             as revenue_per_mile

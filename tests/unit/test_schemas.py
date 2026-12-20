@@ -56,7 +56,9 @@ def test_green_raw_schema_uses_expected_types():
 
 
 def test_zone_lookup_schema_uses_expected_types():
-    actual = {field.name: type(field.dataType) for field in ZONE_LOOKUP_RAW_SCHEMA.fields}
+    actual = {
+        field.name: type(field.dataType) for field in ZONE_LOOKUP_RAW_SCHEMA.fields
+    }
 
     assert actual == {
         "LocationID": T.LongType,

@@ -1,0 +1,6 @@
+apache-superset[duckdb]==6.1.0
+# Imported by superset.cli.test_db and db_engine_specs.aws_iam at startup.
+rich==14.2.0
+cachetools==6.2.4
+# Newer cache factories pass unsupported kwargs to SupersetMetastoreCache.
+flask-caching==2.3.1

@@ -11,14 +11,9 @@ with base as (
             + coalesce(mta_tax, 0) + coalesce(tip_amount, 0) as components_sum,
 
         coalesce(trip_distance <= 0, false)                  as is_zero_distance,
-        coalesce(trip_duration_seconds <= 0, false)          as is_bad_duration,
+        {{ is_bad_duration() }}                              as is_bad_duration,
         coalesce(fare_amount <= 0, false)                    as is_bad_fare,
-        coalesce(
-            trip_duration_seconds > 0
-            and trip_distance > 0
-            and trip_distance / (trip_duration_seconds / 3600.0) > 80,
-            false
-        )                                                    as is_speeding,
+        {{ is_speeding() }}                                  as is_speeding,
         coalesce(total_amount < (
             coalesce(fare_amount, 0) + coalesce(extra, 0)
             + coalesce(mta_tax, 0) + coalesce(tip_amount, 0)
@@ -34,7 +29,8 @@ flagged as (
     select
         *,
         (is_zero_distance or is_bad_duration or is_bad_fare
-         or is_speeding or is_amount_mismatch)               as is_anomaly
+         or is_speeding or is_amount_mismatch
+         or is_zero_passengers)                              as is_anomaly
     from base
 
 )

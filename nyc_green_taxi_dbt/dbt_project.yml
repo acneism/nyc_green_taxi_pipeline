@@ -3,6 +3,9 @@ version: '1.0.0'
 
 profile: 'nyc_green_taxi_dbt'
 
+flags:
+  send_anonymous_usage_stats: false
+
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]

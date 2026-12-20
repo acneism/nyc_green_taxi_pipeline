@@ -1,6 +1,6 @@
 # NYC Green Taxi Trips 2023–2024
 
-Пайплайн для датасета NYC TLC Green Taxi Trip Records: **PySpark → Parquet (silver) → dbt + DuckDB → 12 аналитических витрин**.
+Пайплайн для датасета NYC TLC Green Taxi Trip Records: **PySpark → Parquet (silver) → dbt + DuckDB → 12 аналитических витрин → Apache Superset**.
 
 ## История проекта
 
@@ -16,16 +16,36 @@
 |---|---:|
 | Период | 2023-01-01 — 2024-12-31 |
 | Сырых строк в 24 parquet-файлах | 1 447 278 |
-| Поездок в витринах | 1 280 913 |
-| Выручка | $30 167 565.59 |
+| Поездок в витринах | 1 281 169 |
+| Начислено (`total_amount`) | $30 174 445.68 |
 | Средний чек | $23.55 |
-| Среднее число поездок в день | ~1 752 |
+| Среднее число поездок в день | ~1 753 |
 | Дней в периоде | 731 |
 | Зон в справочнике | 265 |
 | Витрин dbt | 12 |
-| dbt-тестов | 116 |
+| dbt-тестов | 120 проверок данных + 2 unit-теста |
 
 > Цифры приведены по текущей сборке `data/dev.duckdb`.
+
+## Отчёты в Apache Superset
+
+### Ключевые показатели за 2023–2024 годы
+
+![За два года — 1 281 169 поездок, 30 174 445,68 доллара начислений и средний чек 23,55 доллара](docs/screenshots/kpi.png)
+
+### Поездки и начисления по месяцам
+
+Больше всего поездок было в **марте 2023 года** — 63 716. Максимум начислений пришёлся на **сентябрь 2023 года** — $1,48 млн.
+
+![Линейный график числа поездок и столбчатая диаграмма начислений за 24 месяца](docs/screenshots/monthly.png)
+
+### Способы оплаты и районы посадки
+
+Картой оплатили **68,3%** поездок. На Манхэттен пришлось **60,7%** всех посадок.
+
+![Две кольцевые диаграммы: доли поездок по способам оплаты и районам посадки](docs/screenshots/payments-and-boroughs.png)
+
+[Как запустить интерактивный дашборд локально](#5-apache-superset)
 
 ## Датасет
 
@@ -63,7 +83,8 @@ flowchart LR
     S["seeds<br/>vendors, ratecodes, payment_types, trip_types"] --> D
     D --> E["12 marts<br/>trips, zones, OD, revenue, quality, KPI"]
     E --> F["data/dev.duckdb"]
-    E --> G["Power BI / SQL / notebooks"]
+    F -->|Только mart_*| G["data/marts.duckdb"]
+    G -->|superset-refresh| H["Apache Superset · read-only"]
 ```
 
 ### Слои
@@ -71,7 +92,7 @@ flowchart LR
 1. **Raw** — исходные parquet-файлы TLC и справочник зон. Не коммитятся в git.
 2. **Silver** — очищенные и обогащённые поездки в parquet, партиционированные по `pickup_year` / `pickup_month`.
 3. **Staging** — `stg_green_taxi`: приведение имён и типов, повторная фильтрация периода.
-4. **Intermediate** — `int_green_taxi_trips_enriched`: расшифровка кодов через seeds, расчёт длительности поездки и флага некорректной длительности.
+4. **Intermediate** — `int_green_taxi_trips_enriched`: расшифровка кодов через seeds, расчёт длительности поездки. Общие критерии валидности вынесены в макросы.
 5. **Marts** — 12 таблиц под разные вопросы: время, зоны, маршруты, выручка, сегменты, качество данных, KPI.
 
 ## Структура проекта
@@ -84,6 +105,7 @@ flowchart LR
 │   ├── raw/                  # исходные parquet + taxi_zone_lookup.csv
 │   ├── silver/               # очищенные партиционированные parquet
 │   ├── dev.duckdb            # DuckDB с витринами
+│   ├── marts.duckdb          # независимый снимок для BI
 │   └── .gitkeep
 ├── src/nyc_green_taxi_pipeline/
 │   ├── config/settings.py    # пути и режим записи
@@ -103,6 +125,7 @@ flowchart LR
 │   ├── macros/               # is_valid_trip
 │   ├── seeds/                # справочники
 │   └── tests/                # singular и generic тесты
+├── bi/                       # окружение Superset, датасеты, дашборд, API-проверка
 ├── utils/data.py             # быстрый просмотр KPI в DuckDB
 ├── justfile                  # все команды разработчика
 ├── pyproject.toml
@@ -113,10 +136,10 @@ flowchart LR
 
 ### 1. Инструменты
 
-Нужны [uv](https://docs.astral.sh/uv/) и [just](https://just.systems/):
+Нужны [uv](https://docs.astral.sh/uv/), [just](https://just.systems/) и JDK для Spark (рекомендуется JDK 21 с `JAVA_HOME`). В Windows для локальной записи Spark может потребоваться `HADOOP_HOME` с совместимыми Hadoop-библиотеками.
 
 ```powershell
-uv sync
+uv sync --locked
 uv tool install rust-just   # если just ещё не установлен
 ```
 
@@ -152,6 +175,34 @@ just preview mart_kpi_daily     # первые 20 строк витрины
 just kpi                        # KPI через utils/data.py
 ```
 
+### 5. Apache Superset
+
+Локальная установка для одного пользователя. Нужны Linux x86-64 или WSL2 с Ubuntu, Python 3.12, `systemd --user`, `curl` и `flock`. В Windows команды ниже выполняются из корня проекта в PowerShell; используется дистрибутив WSL по умолчанию. Docker не нужен. Если `just` отсутствует, замените его на `uvx --from rust-just just`.
+
+```powershell
+just superset          # установка, миграции, dbt build, публикация и запуск
+just superset-check    # вход и запрос данных каждого графика через API
+```
+
+[Открыть дашборд NYC Green Taxi](http://127.0.0.1:8088/superset/dashboard/nyc-green-taxi/). Пользователь `admin`. Показать начальный пароль **в своём терминале**:
+
+```powershell
+wsl.exe --exec bash -lc 'cat ~/.local/share/nyc-green-taxi/admin_password'
+```
+
+В Linux используйте `cat ~/.local/share/nyc-green-taxi/admin_password`. Каталог `~/.local/share/nyc-green-taxi/` внутри Linux содержит изолированное окружение, ключ шифрования, начальный пароль, метаданные SQLite и копию витрин. Не публикуйте его. При смене пароля в UI обновите локальный файл для `superset-check`. Для переноса настроек сохраняйте `metadata.db` и `secret_key` вместе. Это не production-конфигурация: Gunicorn слушает только `127.0.0.1:8088`.
+
+```powershell
+just etl               # если изменились исходные файлы
+just superset-refresh  # заново собрать dbt и опубликовать витрины
+just superset-stop     # остановить, сохранив метаданные
+just superset-start    # запустить после перезагрузки или wsl --shutdown
+```
+
+`just pipeline` обновляет `data/marts.duckdb`, но не работающий сервер. `superset-refresh` переносит снимок в Linux и обновляет метаданные датасетов. Сервис не блокирует запись в `dev.duckdb`. Драйвер Superset использует DuckDB 1.x, поэтому снимок создаётся с `storage_version 'v1.4.0'`. SQL Lab работает в режиме `read_only` с отключённым внешним доступом DuckDB. В Windows фоновый клиент WSL поддерживает сессию до остановки сервиса. Логи: `wsl.exe --exec journalctl --user -u nyc-green-taxi-superset.service -n 50 --no-pager`.
+
+Стартовый дашборд создаётся один раз: три KPI, динамика поездок и начислений по месяцам, способы оплаты и районы посадки. При обновлении ручные правки сохраняются. Средний чек считается как `SUM(revenue) / SUM(trips)`, не как среднее дневных средних. `total_amount` включает налоги, сборы и учтённые чаевые, это не чистый доход водителя. В `mart_segments` и `mart_revenue_by_dimension` всегда фильтруйте один `dimension_type`, иначе поездки будут посчитаны несколько раз.
+
 ## Команды just
 
 | Команда | Что делает |
@@ -165,7 +216,9 @@ just kpi                        # KPI через utils/data.py
 | `just test` | pytest |
 | `just lint` / `just lint-fix` | ruff |
 | `just format` / `just format-check` | форматирование ruff |
-| `just pipeline` | ETL + dbt build |
+| `just pipeline` | ETL + dbt build + снимок витрин |
+| `just ci` | Ruff, pytest и полный pipeline (нужны исходные данные) |
+| `just superset` | установка и запуск Superset после ETL |
 | `just tables` / `just preview <table>` | инспекция DuckDB |
 | `just clean` | кэши и артефакты dbt |
 
@@ -191,13 +244,14 @@ just kpi                        # KPI через utils/data.py
 ETL делает следующее:
 
 - приводит имена колонок к `snake_case` и проверяет коллизии;
-- кастует ID и денежные поля;
+- проверяет наличие 24 месячных файлов, обязательных столбцов и уникальность `LocationID` справочника;
+- приводит ID к целым числам, суммы к `decimal(10,2)`, время к `timestamp_ntz`; исключает NaN и бесконечные расстояния;
 - убирает поездки с `trip_distance <= 0`, `passenger_count <= 0`, `total_amount < 0`;
 - оставляет только pickup в 2023–2024;
 - удаляет дубликаты и служебный `source_file`;
 - удаляет `ehail_fee`, если он полностью пустой.
 
-dbt добавляет 116 тестов: `unique`, `not_null`, `accepted_values`, кастомные `unique_combination`, `is_share`, `value_between`, `not_negative`, а также singular-тесты на:
+dbt добавляет 120 проверок данных и 2 unit-теста: `unique`, `not_null`, `accepted_values`, кастомные `unique_combination`, `is_share`, `value_between`, `not_negative`, а также singular-тесты на:
 
 - сверку количества строк staging ↔ intermediate;
 - совпадение сумм поездок и выручки между intermediate и витринами;
@@ -210,23 +264,25 @@ dbt добавляет 116 тестов: `unique`, `not_null`, `accepted_values`
 
 - **1.28 млн поездок** за два года; **$30.17 млн** выручки; средний чек **$23.55**.
 - **56.8%** поездок — внутри Манхэттена, **22.7%** — внутри Куинса, **9.4%** — внутри Бруклина.
-- Главная зона посадки — **East Harlem North**: 298 426 посадок против 66 975 высадок. Это классический «donor» — оттуда уезжают, туда не приезжают.
+- Главная зона посадки — **East Harlem North**: 298 436 посадок против 66 981 высадки. Посадок здесь больше, чем высадок.
 - **68.3%** поездок оплачены картой, **31.2%** — наличными (остальное — no charge, dispute и unknown); tip rate по карточным поездкам — **20.45%**.
-- Самый загруженный день — **24 февраля 2023 года**: 2 480 поездок.
+- Самый загруженный день — **3 марта 2023 года**: 2 393 поездки.
 
 ## Нюансы и ограничения
 
 - `data/` полностью в `.gitignore`; в репозитории остаётся только `data/.gitkeep`. Сырые и производные данные нужно положить/сгенерировать локально.
 - dbt-источник использует относительный путь `../data/silver/**/*.parquet`, поэтому dbt нужно запускать из `nyc_green_taxi_dbt/`. В `justfile` это уже учтено через `uv run --directory`.
 - В исходных файлах есть «мусорные» timestamps за пределами 2023–2024. ETL их отсекает, а dbt повторно фильтрует по `pickup_datetime` на границе периода.
-- На границе 2023-01-01 в silver остаются 256 строк с timestamp `2022-12-31 19:xx` — похоже на разницу интерпретации timestamp между Spark и DuckDB. `stg_green_taxi` отсекает их, а `mart_data_quality_period` показывает отдельно для сверки.
+- После обновления со старой версии обязательно выполните `just pipeline`: прежний `silver` смещал локальное время и терял 256 поездок в staging. Теперь dbt проверяет совпадение дат с партициями и все 731 день периода.
+- Для зон ключом служит `LocationID`, а не название: например, в Queens есть две зоны Corona. В `mart_revenue_by_dimension` значение разреза `zone` теперь включает ID.
+- Две группы предупреждений в текущей сборке: две отрицательные длительности 03.11.2024 в повторяющийся при переводе часов час и четыре группы с чаевыми выше тарифа. TLC не передаёт смещение UTC; длительности не исправляются догадкой. Поездки остаются в начислениях, но невалидная длительность и скорость выше 80 mph исключаются из скоростных KPI.
 - Полный pytest на Windows с PySpark может идти долго: Spark-тесты заметно медленнее обычных.
 
 ## Что дальше
 
 - Incremental-модели в dbt вместо полного пересчёта.
 - Оркестрация (Airflow / Dagster) и CI с `just ci`.
-- Дашборд в Power BI или Streamlit поверх готовых витрин.
+
 - Больше тестов на бизнес-правила и мониторинг качества.
 
 ---

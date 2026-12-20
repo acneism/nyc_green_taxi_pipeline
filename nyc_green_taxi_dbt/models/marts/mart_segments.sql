@@ -28,18 +28,18 @@ with base as (
         end                                            as distance_bucket,
 
         case
-            when trip_duration_seconds is null or trip_duration_seconds <= 0 then '0) invalid'
-            when trip_duration_seconds <  300                                then '1) <5 min'
-            when trip_duration_seconds <  900                                then '2) 5-15 min'
-            when trip_duration_seconds < 1800                                then '3) 15-30 min'
-            else                                                                  '4) 30+ min'
+            when {{ is_bad_duration() }}      then '0) invalid'
+            when trip_duration_seconds <  300 then '1) <5 min'
+            when trip_duration_seconds <  900 then '2) 5-15 min'
+            when trip_duration_seconds < 1800 then '3) 15-30 min'
+            else                                   '4) 30+ min'
         end                                            as duration_bucket,
 
         coalesce(total_amount, 0)                      as total_amount,
         coalesce(trip_distance, 0)                     as trip_distance,
         trip_duration_seconds / 60.0                   as duration_min,
 
-        coalesce({{ is_valid_trip() }}, false)         as is_valid_trip
+        {{ is_valid_trip() }}                          as is_valid_trip
 
     from {{ ref('int_green_taxi_trips_enriched') }}
 
@@ -100,7 +100,7 @@ select
     total_revenue  / nullif(trips_count, 0)               as avg_check,
     total_distance / nullif(trips_count, 0)               as avg_trip_distance,
     total_duration_min / nullif(valid_trips_count, 0)     as avg_duration_min,
-    valid_distance / nullif(total_duration_min / 60.0, 0) as avg_speed_mph,
+    round(valid_distance / nullif(total_duration_min / 60.0, 0), 10) as avg_speed_mph,
 
     anomaly_trips_count / nullif(trips_count, 0)          as anomaly_share,
 

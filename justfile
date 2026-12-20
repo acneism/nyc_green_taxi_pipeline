@@ -18,7 +18,7 @@ default:
 
 # Install/sync Python dependencies from uv.lock.
 install:
-    uv sync
+    uv sync --locked
 
 # Show versions of the toolchain.
 doctor:
@@ -84,29 +84,69 @@ test-unit:
 
 # Lint Python sources with ruff.
 lint:
-    uvx ruff check src tests utils
+    uv run ruff check src tests utils bi
 
 # Fix auto-fixable lint issues with ruff.
 lint-fix:
-    uvx ruff check --fix src tests utils
+    uv run ruff check --fix src tests utils bi
 
 # Format Python sources with ruff.
 format:
-    uvx ruff format src tests utils
+    uv run ruff format src tests utils bi
 
 # Check formatting without modifying files.
 format-check:
-    uvx ruff format --check src tests utils
+    uv run ruff format --check src tests utils bi
 
 # ---------------------------------------------------------------------------
 # End-to-end
 # ---------------------------------------------------------------------------
 
-# ETL followed by a full dbt build.
-pipeline: etl dbt-build
+# Build a compatible snapshot only after a successful full dbt build.
+bi-snapshot: dbt-build
+    uv run --locked python -m nyc_green_taxi_pipeline.io.snapshot
 
-# CI-style check: tests + dbt build.
-ci: test dbt-build
+pipeline: etl bi-snapshot
+
+ci: lint format-check test pipeline
+
+# Superset runs in Linux (WSL2 on Windows), separate from dbt's Python.
+linux := if os() == "windows" { "wsl.exe --exec" } else { "" }
+
+[windows]
+_bi-uv:
+    uv pip install --target data/uv-linux --python-platform x86_64-unknown-linux-gnu uv==0.12.19
+
+[linux]
+_bi-uv:
+    uv --version
+
+# Install the pinned Linux environment and migrate the metadata database.
+superset-install: _bi-uv
+    {{linux}} bash bi/superset.sh install
+    {{linux}} bash bi/superset.sh init
+
+# Publish current marts and register the datasets and starter dashboard.
+superset-refresh: bi-snapshot
+    {{linux}} bash bi/superset.sh refresh
+
+[windows]
+superset-start:
+    wsl.exe --exec bash bi/superset.sh start
+    Start-Process -WindowStyle Hidden -FilePath wsl.exe -ArgumentList '--exec bash bi/superset.sh hold'
+
+[linux]
+superset-start:
+    bash bi/superset.sh start
+
+superset-check:
+    {{linux}} python3 bi/smoke.py
+
+superset-stop:
+    {{linux}} bash bi/superset.sh stop
+
+# First start after ETL, or repeat after a dependency upgrade.
+superset: superset-install superset-refresh superset-start
 
 # ---------------------------------------------------------------------------
 # DuckDB inspection

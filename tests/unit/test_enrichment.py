@@ -1,4 +1,6 @@
-from nyc_green_taxi_pipeline.transformations.enrichment import join_dataframes
+import pytest
+
+from nyc_green_taxi_pipeline.transformations.enrichment import enrich_trip_zones
 
 
 def make_zones(spark):
@@ -18,7 +20,7 @@ def test_join_dataframes_adds_all_pickup_and_dropoff_zone_columns(spark):
         ["pu_location_id", "do_location_id", "fare_amount"],
     )
 
-    result = join_dataframes(trips, make_zones(spark))
+    result = enrich_trip_zones(trips, make_zones(spark))
 
     assert result.columns == [
         "pu_location_id",
@@ -46,7 +48,7 @@ def test_join_dataframes_keeps_unmatched_trips_with_null_zone_fields(spark):
         ["pu_location_id", "do_location_id", "fare_amount"],
     )
 
-    result = join_dataframes(trips, make_zones(spark))
+    result = enrich_trip_zones(trips, make_zones(spark))
 
     assert result.count() == 1
     row = result.first()
@@ -57,3 +59,10 @@ def test_join_dataframes_keeps_unmatched_trips_with_null_zone_fields(spark):
     assert row.do_borough is None
     assert row.do_zone is None
     assert row.do_service_zone is None
+
+
+def test_duplicate_zone_ids_cannot_multiply_revenue(spark):
+    zones = make_zones(spark)
+    trips = spark.createDataFrame([(1, 2)], ["pu_location_id", "do_location_id"])
+    with pytest.raises(ValueError, match="LocationID"):
+        enrich_trip_zones(trips, zones.union(zones))

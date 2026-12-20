@@ -40,7 +40,7 @@ marts as (
     from {{ ref('mart_kpi_daily') }}
 
     union all
-    select 'mart_data_quality', sum(trips_count), cast(null as double)
+    select 'mart_data_quality', sum(trips_count), cast(null as decimal(38, 2))
     from {{ ref('mart_data_quality') }}
 
     union all
@@ -62,5 +62,5 @@ select
     s.rev as int_revenue
 from marts m
 cross join src s
-where m.n <> s.n
-   or abs(m.rev - s.rev) > 0.01
+where m.n is distinct from s.n
+   or (m.model <> 'mart_data_quality' and m.rev is distinct from s.rev)

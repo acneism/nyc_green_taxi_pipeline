@@ -1,0 +1,11 @@
+nyc_green_taxi_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/dev.duckdb
+      schema: main
+      threads: 4
+      settings:
+        threads: 4
+        memory_limit: 4GB

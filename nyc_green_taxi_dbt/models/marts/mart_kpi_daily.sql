@@ -4,6 +4,7 @@ with trips as (
 
     select
         cast(pickup_datetime as date)             as pickup_date,
+        pu_location_id,
         coalesce(pu_borough, 'Unknown')           as pu_borough,
         coalesce(pu_zone, 'Unknown')              as pu_zone,
 
@@ -15,7 +16,7 @@ with trips as (
         payment_type_name,
 
         (payment_type_name = 'Credit card' and fare_amount > 0) as is_tip_eligible,
-        coalesce({{ is_valid_trip() }}, false)                  as is_valid_trip
+        {{ is_valid_trip() }}                                   as is_valid_trip
 
     from {{ ref('int_green_taxi_trips_enriched') }}
 
@@ -49,13 +50,14 @@ zone_day as (
         pickup_date,
         pu_borough,
         pu_zone,
+        pu_location_id,
         count(*) as zone_trips,
         row_number() over (
             partition by pickup_date
-            order by count(*) desc, pu_borough, pu_zone
+            order by count(*) desc, pu_location_id
         ) as rn
     from trips
-    group by 1, 2, 3
+    group by 1, 2, 3, 4
 
 )
 
@@ -68,11 +70,12 @@ select
 
     d.card_tip / nullif(d.card_fare, 0)                     as avg_tip_rate,
 
-    d.valid_distance / nullif(d.valid_duration_sec / 3600.0, 0) as avg_speed_mph,
+    round(d.valid_distance / nullif(d.valid_duration_sec / 3600.0, 0), 10) as avg_speed_mph,
 
     d.card_trips / nullif(d.trips, 0)                       as card_share,
     d.cash_trips / nullif(d.trips, 0)                       as cash_share,
 
+    z.pu_location_id                                        as top_pu_location_id,
     z.pu_zone                                               as top_pu_zone,
     z.pu_borough                                            as top_pu_borough,
     z.zone_trips                                            as top_pu_zone_trips
